@@ -42,6 +42,8 @@ from launch.substitutions import (
     PythonExpression,
 )
 from launch_ros.actions import Node
+from lucy_config_generator.data_dir import generated_files
+from lucy_config_generator.data_dir import prepare_config_dir
 from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
 import yaml
 
@@ -62,96 +64,43 @@ def _gz_ros2_control_plugin_path():
             return ""
 
 
-def _infer_robot_source_root(pkg_share: str) -> Path | None:
-    """Prefer workspace ``src/<pkg>`` (writable) over install share when present."""
-    cwd_candidate = Path.cwd() / "src" / _PKG_NAME
-    if cwd_candidate.is_dir():
-        return cwd_candidate
-    share = Path(pkg_share)
-    for p in share.parents:
-        if p.name == "install":
-            src_candidate = p.parent / "src" / _PKG_NAME
-            if src_candidate.is_dir():
-                return src_candidate
-    return None
+def _hardware_dir(pkg_share: str) -> Path:
+    return prepare_config_dir(_PKG_NAME, Path(pkg_share) / "config" / "hardware")
 
 
-_DEFAULT_GENERATED_FILES = {
-    "ros2_control_xacro": "so_arm101_ros2_control.xacro",
-    "controllers_yaml": "controllers.yaml",
-}
-
-
-def _active_generated_files(pkg_share: str) -> dict[str, str]:
-    """Generated-artifact filenames from the active preset (defaults if unreadable)."""
-    src_root = _infer_robot_source_root(pkg_share)
-    candidates = []
-    if src_root is not None:
-        candidates.append(src_root / "config" / "hardware" / "active.yaml")
-    candidates.append(Path(pkg_share) / "config" / "hardware" / "active.yaml")
-    out = dict(_DEFAULT_GENERATED_FILES)
-    for active in candidates:
-        if not active.is_file():
-            continue
-        try:
-            data = yaml.safe_load(active.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
-            return out
-        section = data.get("generated_files") if isinstance(data, dict) else None
-        if isinstance(section, dict):
-            for key in out:
-                value = section.get(key)
-                if isinstance(value, str) and value.strip() and "/" not in value:
-                    out[key] = value.strip()
-        return out
-    return out
-
-
-def _default_controllers_yaml(pkg_share: str, controllers_basename: str) -> str:
-    src_root = _infer_robot_source_root(pkg_share)
-    if src_root is not None:
-        cwd_candidate = src_root / "config" / controllers_basename
-        if cwd_candidate.is_file():
-            return str(cwd_candidate.resolve())
-    return os.path.join(pkg_share, "config", controllers_basename)
+def _default_controllers_yaml(pkg_share: str) -> str:
+    generated = generated_files(_hardware_dir(pkg_share)).controllers_yaml
+    return str(generated or Path(pkg_share) / "config" / "controllers.yaml")
 
 
 def _sim_camera_topics(pkg_share: str) -> list[tuple[str, str]]:
     """LCP-facing (compressed) topics for every camera simulated in Gazebo."""
-    src_root = _infer_robot_source_root(pkg_share)
-    candidates = []
-    if src_root is not None:
-        candidates.append(src_root / "config" / "hardware" / "active.yaml")
-    candidates.append(Path(pkg_share) / "config" / "hardware" / "active.yaml")
-    for active in candidates:
-        if not active.is_file():
+    active = _hardware_dir(pkg_share) / "active.yaml"
+    try:
+        data = yaml.safe_load(active.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return []
+    cameras = data.get("cameras") if isinstance(data, dict) else None
+    if not isinstance(cameras, list):
+        return []
+    topics: list[tuple[str, str]] = []
+    for cam in cameras:
+        if not isinstance(cam, dict):
             continue
-        try:
-            data = yaml.safe_load(active.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
-            return []
-        cameras = data.get("cameras") if isinstance(data, dict) else None
-        if not isinstance(cameras, list):
-            return []
-        topics: list[tuple[str, str]] = []
-        for cam in cameras:
-            if not isinstance(cam, dict):
+        topic = cam.get("topic")
+        if not isinstance(topic, str) or not topic.strip():
+            continue
+        compressed_topic = cam.get("compressed_topic")
+        if not isinstance(compressed_topic, str) or not compressed_topic.strip():
+            continue
+        if cam.get("external"):
+            gz_topic = cam.get("sim_gz_topic")
+            if not isinstance(gz_topic, str) or not gz_topic.strip():
                 continue
-            topic = cam.get("topic")
-            if not isinstance(topic, str) or not topic.strip():
-                continue
-            compressed_topic = cam.get("compressed_topic")
-            if not isinstance(compressed_topic, str) or not compressed_topic.strip():
-                continue
-            if cam.get("external"):
-                gz_topic = cam.get("sim_gz_topic")
-                if not isinstance(gz_topic, str) or not gz_topic.strip():
-                    continue
-            elif not cam.get("link"):
-                continue
-            topics.append((topic.strip(), compressed_topic.strip()))
-        return topics
-    return []
+        elif not cam.get("link"):
+            continue
+        topics.append((topic.strip(), compressed_topic.strip()))
+    return topics
 
 
 def _gpu_env_actions(context, *args, **kwargs):
@@ -193,10 +142,8 @@ def generate_launch_description():
     ros_distro = os.environ.get("ROS_DISTRO", "jazzy").lower()
     pkg_share = get_package_share_directory("so_arm101_urdf")
     default_base = os.path.join(pkg_share, "description")
-    generated = _active_generated_files(pkg_share)
-    default_controllers = _default_controllers_yaml(
-        pkg_share, generated["controllers_yaml"]
-    )
+    default_controllers = _default_controllers_yaml(pkg_share)
+    default_ros2_control_file = "so_arm101_ros2_control.xacro"
 
     base_path_arg = DeclareLaunchArgument(
         "base_path",
@@ -206,7 +153,7 @@ def generate_launch_description():
     controllers_yaml_arg = DeclareLaunchArgument(
         "controllers_yaml",
         default_value=default_controllers,
-        description="Absolute path to controllers.yaml (pipeline write path)",
+        description="Absolute path to controllers.yaml (default: generated, else package)",
     )
     urdf_path_arg = DeclareLaunchArgument(
         "urdf_path",
@@ -215,8 +162,8 @@ def generate_launch_description():
     )
     ros2_control_file_arg = DeclareLaunchArgument(
         "ros2_control_file",
-        default_value=generated["ros2_control_xacro"],
-        description="Generated ros2_control xacro basename (generated_files in active.yaml)",
+        default_value=default_ros2_control_file,
+        description="ros2_control xacro basename (the supervisor prefers the generated one)",
     )
     headless_arg = DeclareLaunchArgument(
         "headless",
@@ -389,6 +336,7 @@ def generate_launch_description():
                 "gazebo_only": True,
                 "autostart": False,
                 "ros2_control_file": LaunchConfiguration("ros2_control_file"),
+                "config_dir": str(_hardware_dir(pkg_share)),
             }
         ],
     )

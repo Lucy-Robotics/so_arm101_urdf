@@ -20,7 +20,9 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
+from apply_lerobot_calibration_io import joint_limits_text
 from apply_lerobot_calibration_io import preset_path
+from apply_lerobot_calibration_io import stock_joint_limits
 from apply_lerobot_calibration_io import template_config
 from apply_lerobot_calibration_io import write_active_meta
 from lucy_config_generator import calibration as _calibration
@@ -35,7 +37,14 @@ set_calibration_block = _calibration.set_calibration_block
 
 
 def run(
-    args, package_root: Path, now: str, stock_preset_name: str, urdf_path: Path | None
+    args,
+    package_root: Path,
+    now: str,
+    stock_preset_name: str,
+    urdf_path: Path | None,
+    *,
+    hardware_dir: Path,
+    limits_path: Path | None = None,
 ) -> int:
     """Apply the calibration described by ``args``, or report why it cannot be."""
     preset_name = str(args.preset_name).strip()
@@ -51,8 +60,8 @@ def run(
             source = template_config(package_root, stock_preset_name)
             if not source.is_file():
                 raise CalibrationError(f"template config not found: {source}")
-            dest_preset = preset_path(package_root, preset_name)
-            active = package_root / "config/hardware/active.yaml"
+            dest_preset = preset_path(hardware_dir, preset_name)
+            active = hardware_dir / "active.yaml"
             write_paths = [dest_preset, active]
         else:
             write_paths = list(args.configs)
@@ -73,6 +82,9 @@ def run(
             if not urdf_path.is_file():
                 raise CalibrationError(f"URDF not found: {urdf_path}")
             new_urdf = apply_urdf_limits(urdf_path.read_text(encoding="utf-8"), urdf_limits)
+        new_limits = None
+        if limits_path is not None:
+            new_limits = joint_limits_text({**stock_joint_limits(package_root), **urdf_limits})
     except CalibrationError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -103,11 +115,11 @@ def run(
             print(f"{path}: {'created' if not exists else 'updated'}")
 
     if use_new_preset:
-        meta = package_root / "config/hardware/active_meta.yaml"
+        meta = hardware_dir / "active_meta.yaml"
         if args.dry_run:
             print(f"{meta}: would set name={preset_name!r}")
         else:
-            write_active_meta(package_root, preset_name)
+            write_active_meta(hardware_dir, preset_name)
             print(f"{meta}: name={preset_name!r}")
 
     if urdf_path is not None and new_urdf is not None:
@@ -120,10 +132,22 @@ def run(
             urdf_path.write_text(new_urdf, encoding="utf-8")
             print(f"{urdf_path}: updated")
 
+    if limits_path is not None and new_limits is not None:
+        exists = limits_path.is_file()
+        unchanged = exists and new_limits == limits_path.read_text(encoding="utf-8")
+        if args.dry_run:
+            print(f"{limits_path}: {'no change' if unchanged else 'would be updated'}")
+        elif unchanged:
+            print(f"{limits_path}: already up to date")
+        else:
+            limits_path.parent.mkdir(parents=True, exist_ok=True)
+            limits_path.write_text(new_limits, encoding="utf-8")
+            print(f"{limits_path}: {'created' if not exists else 'updated'}")
+
     if not args.dry_run:
         print(
-            "\nRegenerate the package configs so the new windows reach the "
-            "ros2_control and gazebo xacros (see docs/HARDWARE_SETUP.md), then "
-            "restart the stack with mode:=real bridge:=linux."
+            "\nActivate the preset (or run the config pipeline) so the new windows "
+            "reach the generated ros2_control xacro (see docs/HARDWARE_SETUP.md), "
+            "then restart the stack with mode:=real."
         )
     return 0

@@ -21,9 +21,7 @@ import argparse
 from pathlib import Path
 
 
-def build_parser(
-    default_preset_name: str, stock_preset_name: str, default_urdf_rel: Path
-) -> argparse.ArgumentParser:
+def build_parser(default_preset_name: str, stock_preset_name: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Apply LeRobot calibration to a new Lucy hardware preset "
@@ -36,7 +34,7 @@ def build_parser(
         "--preset-name",
         default=default_preset_name,
         help=(
-            f"new preset basename under config/hardware/configs/ "
+            f"new preset basename under <hardware config dir>/configs/ "
             f"(default: {default_preset_name}; refused if '{stock_preset_name}')"
         ),
     )
@@ -54,12 +52,15 @@ def build_parser(
         "--urdf",
         type=Path,
         default=None,
-        help=f"URDF xacro to patch joint limits (default: {default_urdf_rel})",
+        help=(
+            "xacro with literal <limit> tags to patch instead of writing "
+            "generated/joint_limits.yaml"
+        ),
     )
     parser.add_argument(
         "--no-urdf",
         action="store_true",
-        help="do not rewrite URDF joint lower/upper from the calibration window",
+        help="do not write joint limits from the calibration window",
     )
     parser.add_argument(
         "--dry-run",

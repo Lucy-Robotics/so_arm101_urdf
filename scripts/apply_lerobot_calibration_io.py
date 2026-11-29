@@ -30,18 +30,32 @@ def now() -> str:
 
 def template_config(package_root: Path, stock_preset_name: str) -> Path:
     """Stock template to read (never written by the default apply path)."""
-    stock = package_root / "config/hardware/configs" / f"{stock_preset_name}.yaml"
-    if stock.is_file():
-        return stock
-    return package_root / "config/hardware/active.yaml"
+    return package_root / "config/hardware/configs" / f"{stock_preset_name}.yaml"
 
 
-def preset_path(package_root: Path, preset_name: str) -> Path:
-    return package_root / "config/hardware/configs" / f"{preset_name}.yaml"
+def preset_path(hardware_dir: Path, preset_name: str) -> Path:
+    return hardware_dir / "configs" / f"{preset_name}.yaml"
 
 
-def write_active_meta(package_root: Path, preset_name: str) -> None:
-    meta = package_root / 'config/hardware/active_meta.yaml'
+def stock_joint_limits(package_root: Path) -> dict[str, tuple[float, float]]:
+    path = package_root / "config/hardware/urdf_limits_stock.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    joints = data.get("joints") if isinstance(data, dict) else None
+    if not isinstance(joints, dict):
+        return {}
+    return {str(j): (float(v[0]), float(v[1])) for j, v in joints.items()}
+
+
+def joint_limits_text(limits: dict[str, tuple[float, float]]) -> str:
+    return yaml.safe_dump(
+        {"joints": {j: [float(f"{lo:g}"), float(f"{hi:g}")] for j, (lo, hi) in limits.items()}},
+        sort_keys=False,
+        default_flow_style=None,
+    )
+
+
+def write_active_meta(hardware_dir: Path, preset_name: str) -> None:
+    meta = hardware_dir / 'active_meta.yaml'
     payload = {}
     if meta.is_file():
         payload = yaml.safe_load(meta.read_text(encoding='utf-8')) or {}

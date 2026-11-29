@@ -87,7 +87,8 @@ def test_main_is_self_sufficient_for_the_real_package(tmp_path, capsys):
     assert 'my_custom_so101_config.yaml' in out
     assert 'active.yaml' in out
     assert 'active_meta.yaml' in out
-    assert 'robot_description.urdf.xacro:' in out
+    assert 'generated/joint_limits.yaml:' in out
+    assert 'robot_description.urdf.xacro' not in out
     assert 'configs/default.yaml' not in out or 'template:' in out
     # Generated ros2_control xacro is not patched here (regenerate step owns it).
     assert 'so_arm101_ros2_control.xacro' not in out

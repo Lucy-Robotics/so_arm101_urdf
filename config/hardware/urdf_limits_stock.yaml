@@ -1,5 +1,4 @@
 # URDF limits to go back to when activating a preset with no calibration block.
-# The file holding the <limit> tags, relative to this package: not the entry xacro, which includes it.
 urdf: description/robot_description/urdf/robot_description.urdf.xacro
 joints:
   Rotation: [-1.91986, 1.91986]
