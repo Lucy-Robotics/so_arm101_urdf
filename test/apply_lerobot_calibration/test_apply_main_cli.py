@@ -49,12 +49,10 @@ def test_real_config_round_trips(tmp_path):
     """
     Applying the recorded ticks is idempotent on a copy of the stock config.
 
-    Use ``configs/default.yaml`` as the template. A dirty ``active.yaml`` from a
-    desk calibration must not fail this check; stock default is not required to
-    already equal one arm's LeRobot window.
+    Use the package's ``robot_definition.yaml`` as the template: it carries no
+    physical limits, so the first apply inserts them and the second changes nothing.
     """
-    default = ROOT / 'config/hardware/configs/default.yaml'
-    stock = default.read_text(encoding='utf-8')
+    stock = (ROOT / 'config/robot_definition.yaml').read_text(encoding='utf-8')
 
     copy = tmp_path / 'active.yaml'
     copy.write_text(stock, encoding='utf-8')
@@ -77,8 +75,9 @@ def test_real_config_round_trips(tmp_path):
     assert rotation['offset'] == yaml_g(mod.ticks_to_radians(2048))
 
 
-def test_main_is_self_sufficient_for_the_real_package(tmp_path, capsys):
+def test_main_is_self_sufficient_for_the_real_package(tmp_path, capsys, monkeypatch):
     """Default path creates my_custom_so101_config and leaves default.yaml alone."""
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
     cal_path = tmp_path / 'cal.json'
     cal_path.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
     rc = mod.main([str(cal_path), '--dry-run'])
@@ -86,12 +85,36 @@ def test_main_is_self_sufficient_for_the_real_package(tmp_path, capsys):
     assert rc == 0
     assert 'my_custom_so101_config.yaml' in out
     assert 'active.yaml' in out
-    assert 'active_meta.yaml' in out
-    assert 'generated/joint_limits.yaml:' in out
+    assert 'template: ' in out and 'robot_definition.yaml' in out
     assert 'robot_description.urdf.xacro' not in out
-    assert 'configs/default.yaml' not in out or 'template:' in out
-    # Generated ros2_control xacro is not patched here (regenerate step owns it).
+    # Derived files are regenerated at launch, never written here.
+    assert 'joint_limits.yaml' not in out
     assert 'so_arm101_ros2_control.xacro' not in out
+
+
+def test_main_writes_the_preset_and_activates_it(tmp_path, capsys, monkeypatch):
+    """The preset has no meta; active.yaml is the same text, named by its meta block."""
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.delenv('LUCY_CONFIG_DIR', raising=False)
+    cal_path = tmp_path / 'cal.json'
+    cal_path.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    assert mod.main([str(cal_path)]) == 0
+    capsys.readouterr()
+
+    hardware = tmp_path / 'data' / 'robots' / 'so_arm101_urdf' / 'hardware'
+    preset = yaml.safe_load(
+        (hardware / 'configs' / 'my_custom_so101_config.yaml').read_text(encoding='utf-8')
+    )
+    active = yaml.safe_load((hardware / 'active.yaml').read_text(encoding='utf-8'))
+    assert 'meta' not in preset
+    assert active.pop('meta')['name'] == 'my_custom_so101_config'
+    assert active == preset
+    assert preset['definition']['package'] == 'so_arm101_urdf'
+    rotation = next(a for a in preset['actuators'] if a['id'] == 'rotation')
+    assert rotation['limit_min'] == yaml_g(mod.ticks_to_radians(867))
+    # The stock template follows the definition, uncalibrated.
+    default = yaml.safe_load((hardware / 'configs' / 'default.yaml').read_text(encoding='utf-8'))
+    assert 'limit_min' not in default['actuators'][0]
 
 
 def test_main_refuses_stock_preset_name(tmp_path, capsys):

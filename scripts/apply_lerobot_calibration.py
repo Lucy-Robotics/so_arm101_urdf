@@ -35,14 +35,14 @@ Usage (from ``lucy_ws`` root)::
 
 Writes ``configs/my_custom_so101_config.yaml`` in the hardware config directory
 (``$LUCY_CONFIG_DIR``, else ``~/.local/share/lucy/robots/so_arm101_urdf/hardware``;
-see ``lucy_config_generator.data_dir``), mirrors it to ``active.yaml``, points
-``active_meta.yaml`` at that preset, and writes the joint limits to
-``../generated/joint_limits.yaml``. The package's files are left untouched. Override
-the name with ``--preset-name``.
+see ``lucy_config_generator.data_dir``), starting from the package's
+``config/robot_definition.yaml``, and makes it ``active.yaml`` (its ``meta:`` block
+names the preset). The joint limits follow at the next launch, when
+``~/.cache/lucy`` is regenerated from ``active.yaml``. The package's files are left
+untouched. Override the name with ``--preset-name``.
 
     ... cal.json --dry-run
     ... cal.json --config path/to/other.yaml
-    ... cal.json --no-urdf
 """
 
 from __future__ import annotations
@@ -93,19 +93,15 @@ def main(argv: list[str] | None = None) -> int:
     package_root = Path(__file__).resolve().parents[1]
     hardware_dir = _data_dir.resolve_config_dir(PACKAGE_NAME)
     if not args.dry_run:
-        _data_dir.seed_config_dir(hardware_dir, package_root / 'config/hardware')
-    limits_path = None
-    if not args.no_urdf and args.urdf is None:
-        limits_path = _data_dir.generated_dir_for(hardware_dir) / _data_dir.JOINT_LIMITS_FILE
-    urdf_path = None if args.no_urdf else args.urdf
+        _data_dir.prepare_config_dir(PACKAGE_NAME, package_root)
     return run(
         args,
         package_root,
         _now(),
         STOCK_PRESET_NAME,
-        urdf_path,
+        args.urdf,
         hardware_dir=hardware_dir,
-        limits_path=limits_path,
+        robot_package=PACKAGE_NAME,
     )
 
 

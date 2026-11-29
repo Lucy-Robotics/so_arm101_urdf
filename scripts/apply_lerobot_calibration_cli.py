@@ -45,7 +45,7 @@ def build_parser(default_preset_name: str, stock_preset_name: str) -> argparse.A
         dest="configs",
         help=(
             "explicit hardware YAML to patch in place (repeatable; skips "
-            "creating a new preset / updating active_meta)"
+            "creating a new preset / updating active.yaml)"
         ),
     )
     parser.add_argument(
@@ -53,14 +53,9 @@ def build_parser(default_preset_name: str, stock_preset_name: str) -> argparse.A
         type=Path,
         default=None,
         help=(
-            "xacro with literal <limit> tags to patch instead of writing "
-            "generated/joint_limits.yaml"
+            "xacro with literal <limit> tags to patch (by default the joint limits "
+            "are regenerated in ~/.cache/lucy from active.yaml)"
         ),
-    )
-    parser.add_argument(
-        "--no-urdf",
-        action="store_true",
-        help="do not write joint limits from the calibration window",
     )
     parser.add_argument(
         "--dry-run",

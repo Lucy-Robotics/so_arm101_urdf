@@ -1,4 +1,5 @@
-# URDF limits to go back to when activating a preset with no calibration block.
+# Stock URDF joint limits: the base of the generated joint_limits.yaml. A calibration
+# block in active.yaml overrides them; without one (uncalibrated robot) they apply as is.
 urdf: description/robot_description/urdf/robot_description.urdf.xacro
 joints:
   Rotation: [-1.91986, 1.91986]

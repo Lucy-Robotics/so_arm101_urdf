@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Where a preset's files live, and the small metadata file that points at one."""
+"""Where a preset's files live, and the meta block of ``active.yaml`` that names one."""
 
 from __future__ import annotations
 
@@ -21,43 +21,35 @@ from datetime import datetime
 from datetime import timezone
 from pathlib import Path
 
-import yaml
+from lucy_config_generator.data_dir import definition_file
+from lucy_config_generator.data_dir import META_KEY
+from lucy_config_generator.data_dir import seeded_text
+from lucy_config_generator.data_dir import with_meta
+from lucy_config_generator.root_blocks import read_root_block
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
-def template_config(package_root: Path, stock_preset_name: str) -> Path:
-    """Stock template to read (never written by the default apply path)."""
-    return package_root / "config/hardware/configs" / f"{stock_preset_name}.yaml"
+def template_config(package_root: Path) -> Path:
+    """Return the robot definition every new preset starts from (never written)."""
+    return definition_file(package_root)
+
+
+def template_text(package_root: Path, robot_package: str) -> str:
+    """Return the definition as the pipeline seeds it: stamped, without physical limits."""
+    text = template_config(package_root).read_text(encoding='utf-8')
+    return seeded_text(robot_package, text)
 
 
 def preset_path(hardware_dir: Path, preset_name: str) -> Path:
     return hardware_dir / "configs" / f"{preset_name}.yaml"
 
 
-def stock_joint_limits(package_root: Path) -> dict[str, tuple[float, float]]:
-    path = package_root / "config/hardware/urdf_limits_stock.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
-    joints = data.get("joints") if isinstance(data, dict) else None
-    if not isinstance(joints, dict):
-        return {}
-    return {str(j): (float(v[0]), float(v[1])) for j, v in joints.items()}
-
-
-def joint_limits_text(limits: dict[str, tuple[float, float]]) -> str:
-    return yaml.safe_dump(
-        {"joints": {j: [float(f"{lo:g}"), float(f"{hi:g}")] for j, (lo, hi) in limits.items()}},
-        sort_keys=False,
-        default_flow_style=None,
-    )
-
-
-def write_active_meta(hardware_dir: Path, preset_name: str) -> None:
-    meta = hardware_dir / 'active_meta.yaml'
-    payload = {}
-    if meta.is_file():
-        payload = yaml.safe_load(meta.read_text(encoding='utf-8')) or {}
-    payload.update({'name': preset_name, 'activated_at': now()})
-    meta.write_text(yaml.safe_dump(payload, sort_keys=False), encoding='utf-8')
+def active_text(hardware_dir: Path, preset_text: str, preset_name: str) -> str:
+    """Return ``active.yaml`` for this preset, keeping what its meta says about the flash."""
+    active = hardware_dir / 'active.yaml'
+    meta = read_root_block(active.read_text(encoding='utf-8'), META_KEY) if active.is_file() else {}
+    meta.update({'name': preset_name, 'activated_at': now()})
+    return with_meta(preset_text, meta)
