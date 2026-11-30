@@ -1,0 +1,27 @@
+name: Security
+
+on:
+  push:
+    branches: [dev, master]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  scorecard:
+    name: OpenSSF Scorecard
+    if: ${{ github.ref == 'refs/heads/master' }}
+    uses: Lucy-Robotics/.github/.github/workflows/scorecard.yaml@cma/feat-scorecard-workflow
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
