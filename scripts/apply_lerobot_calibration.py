@@ -60,6 +60,7 @@ except ImportError:  # Unsourced workspace: the package is a sibling under src/.
     )
     from lucy_config_generator import calibration as _calibration
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402
+from lucy_config_generator import seeding as _seeding  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     package_root = Path(__file__).resolve().parents[1]
     hardware_dir = _data_dir.resolve_config_dir(PACKAGE_NAME)
     if not args.dry_run:
-        _data_dir.prepare_config_dir(PACKAGE_NAME, package_root)
+        _seeding.prepare_config_dir(PACKAGE_NAME, package_root)
     return run(
         args,
         package_root,

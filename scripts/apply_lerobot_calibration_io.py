@@ -22,10 +22,10 @@ from datetime import timezone
 from pathlib import Path
 
 from lucy_config_generator.data_dir import definition_file
-from lucy_config_generator.data_dir import META_KEY
-from lucy_config_generator.data_dir import seeded_text
-from lucy_config_generator.data_dir import with_meta
 from lucy_config_generator.root_blocks import read_root_block
+from lucy_config_generator.seeding import META_KEY
+from lucy_config_generator.seeding import seeded_text
+from lucy_config_generator.seeding import with_meta
 
 
 def now() -> str:
@@ -50,6 +50,7 @@ def preset_path(hardware_dir: Path, preset_name: str) -> Path:
 def active_text(hardware_dir: Path, preset_text: str, preset_name: str) -> str:
     """Return ``active.yaml`` for this preset, keeping what its meta says about the flash."""
     active = hardware_dir / 'active.yaml'
-    meta = read_root_block(active.read_text(encoding='utf-8'), META_KEY) if active.is_file() else {}
+    text = active.read_text(encoding='utf-8') if active.is_file() else ''
+    meta = read_root_block(text, META_KEY)
     meta.update({'name': preset_name, 'activated_at': now()})
     return with_meta(preset_text, meta)
