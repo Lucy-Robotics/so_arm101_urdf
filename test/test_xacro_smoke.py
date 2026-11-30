@@ -39,7 +39,9 @@ def _package_root() -> Path:
 
 def _xacro(root: Path, *extra: str):
     urdf = root / "description" / "urdf" / "robot.urdf.xacro"
-    assert urdf.is_file(), f"missing {urdf}, colcon build {_PKG} to install description/"
+    assert (
+        urdf.is_file()
+    ), f"missing {urdf}, colcon build {_PKG} to install description/"
     return run_xacro([str(urdf), f"base_path:={root / 'description'}", *extra])
 
 
