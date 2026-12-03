@@ -33,13 +33,16 @@ Usage (from ``lucy_ws`` root)::
     src/so_arm101_urdf/scripts/apply_lerobot_calibration.py \\
         ~/.cache/huggingface/lerobot/calibration/robots/so_follower/<arm>.json
 
-Writes ``config/hardware/configs/my_custom_so101_config.yaml`` (stock
-``default.yaml`` is left untouched), mirrors it to ``active.yaml``, and points
-``active_meta.yaml`` at that preset. Override the name with ``--preset-name``.
+Writes ``configs/my_custom_so101_config.yaml`` in the hardware config directory
+(``$LUCY_CONFIG_DIR``, else ``~/.local/share/lucy/robots/so_arm101_urdf/hardware``;
+see ``lucy_config_generator.data_dir``), starting from the package's
+``config/robot_definition.yaml``, and makes it ``active.yaml`` (its ``meta:`` block
+names the preset). The joint limits follow at the next launch, when
+``~/.cache/lucy`` is regenerated from ``active.yaml``. The package's files are left
+untouched. Override the name with ``--preset-name``.
 
     ... cal.json --dry-run
     ... cal.json --config path/to/other.yaml
-    ... cal.json --no-urdf
 """
 
 from __future__ import annotations
@@ -56,6 +59,8 @@ except ImportError:  # Unsourced workspace: the package is a sibling under src/.
         0, str(Path(__file__).resolve().parents[2] / 'lucy_ros_packages/lucy_config_generator')
     )
     from lucy_config_generator import calibration as _calibration
+from lucy_config_generator import data_dir as _data_dir  # noqa: E402
+from lucy_config_generator import seeding as _seeding  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402
@@ -76,19 +81,29 @@ ticks_to_radians = _calibration.ticks_to_radians
 CENTRE_TICKS = _calibration.CENTRE_TICKS
 TICKS_PER_TURN = _calibration.TICKS_PER_TURN
 
-DEFAULT_URDF_REL = Path('description/robot_description/urdf/robot_description.urdf.xacro')
 DEFAULT_PRESET_NAME = 'my_custom_so101_config'
+PACKAGE_NAME = 'so_arm101_urdf'
 STOCK_PRESET_NAME = 'default'
 
 
 def main(argv: list[str] | None = None) -> int:
     """Apply the calibration named on the command line, or report why it cannot be."""
-    parser = build_parser(DEFAULT_PRESET_NAME, STOCK_PRESET_NAME, DEFAULT_URDF_REL)
+    parser = build_parser(DEFAULT_PRESET_NAME, STOCK_PRESET_NAME)
     args = parser.parse_args(argv)
 
     package_root = Path(__file__).resolve().parents[1]
-    urdf_path = None if args.no_urdf else (args.urdf or package_root / DEFAULT_URDF_REL)
-    return run(args, package_root, _now(), STOCK_PRESET_NAME, urdf_path)
+    hardware_dir = _data_dir.resolve_config_dir(PACKAGE_NAME)
+    if not args.dry_run:
+        _seeding.prepare_config_dir(PACKAGE_NAME, package_root)
+    return run(
+        args,
+        package_root,
+        _now(),
+        STOCK_PRESET_NAME,
+        args.urdf,
+        hardware_dir=hardware_dir,
+        robot_package=PACKAGE_NAME,
+    )
 
 
 if __name__ == "__main__":

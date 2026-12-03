@@ -2,9 +2,15 @@
 *.env
 __pycache__
 
-# Per-arm calibration state
+# Per-arm state lives in ~/.local/share/lucy, derived files in ~/.cache/lucy.
+# These paths only catch leftovers from older checkouts.
+config/hardware/active.yaml
+config/hardware/active_meta.yaml
 config/hardware/backups/
-config/hardware/configs/*
-!config/hardware/configs/default.yaml
+config/hardware/configs/
 config/hardware/adapter_bindings.yaml
 config/hardware/.calibration_session.yaml
+config/controllers.yaml
+description/ros2_control/
+description/gazebo/gazebo.xacro
+description/gazebo/gazebo_bridge.yaml
