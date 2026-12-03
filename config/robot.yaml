@@ -1,0 +1,12 @@
+version: 1
+urdf: description/urdf/robot.urdf.xacro
+gazebo_urdf: description/urdf/robot.gazebo.urdf.xacro
+base_path: description
+bridge: linux
+bridge_when_uncalibrated: true
+rviz_config: config/so_arm101_rviz.rviz
+gazebo:
+  world: worlds/default.sdf
+  entity: so_arm101
+  spawn_z: 0.0
+  plugin_dirs: []

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="so_arm101">
+  <!-- Gazebo entry: the description, its physics, and the generated gz_ros2_control plugin. -->
+  <xacro:arg name="base_path" default="."/>
+  <xacro:arg name="controller_config" default=""/>
+  <!-- Generated in ~/.cache/lucy by lucy_robot_bringup. Empty: no gz_ros2_control plugin. -->
+  <xacro:arg name="ros2_control_dir" default=""/>
+  <xacro:arg name="ros2_control_file" default="so_arm101_ros2_control.xacro"/>
+
+  <xacro:include filename="robot_common.xacro"/>
+  <xacro:include filename="../gazebo/so_arm101_gazebo_physics.xacro"/>
+
+  <xacro:if value="${ros2_control_dir != ''}">
+    <xacro:include filename="$(arg ros2_control_dir)/gazebo.xacro"/>
+  </xacro:if>
+</robot>
