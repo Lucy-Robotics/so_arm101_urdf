@@ -24,16 +24,16 @@ from apply_lerobot_calibration_io import active_text
 from apply_lerobot_calibration_io import preset_path
 from apply_lerobot_calibration_io import template_config
 from apply_lerobot_calibration_io import template_text
-from lucy_config_generator import calibration as _calibration
+from lucy_calibration import rules as _rules
 import yaml
 
-CalibrationError = _calibration.CalibrationError
-apply_to_file = _calibration.apply_to_file
-apply_to_text = _calibration.apply_to_text
-apply_urdf_limits = _calibration.apply_urdf_limits
-homing_offsets_by_actuator = _calibration.homing_offsets_by_actuator
-load_calibration = _calibration.load_calibration
-set_calibration_block = _calibration.set_calibration_block
+CalibrationError = _rules.CalibrationError
+apply_to_file = _rules.apply_to_file
+apply_to_text = _rules.apply_to_text
+apply_urdf_limits = _rules.apply_urdf_limits
+homing_offsets_by_actuator = _rules.homing_offsets_by_actuator
+load_calibration = _rules.load_calibration
+set_calibration_block = _rules.set_calibration_block
 
 
 def run(
