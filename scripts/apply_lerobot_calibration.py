@@ -60,9 +60,9 @@ except ImportError:  # Unsourced workspace: the packages are siblings under src/
             0, str(Path(__file__).resolve().parents[2] / 'lucy_ros_packages' / _package)
         )
     from lucy_calibration import rules as _rules
+from lucy_calibration import seeding as _seeding  # noqa: E402
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402
 from lucy_config_generator import limits as _limits  # noqa: E402
-from lucy_config_generator import seeding as _seeding  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402
