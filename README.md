@@ -17,7 +17,7 @@ Standalone robot package (selected via `robot_package:=so_arm101_urdf`) with:
 - 6 revolute joints: `Rotation`, `Pitch`, `Elbow`, `Wrist_Pitch`, `Wrist_Roll`, `Jaw`
 - STL meshes under `description/robot_description/meshes/stl/`
 - Launch files: joint preview, control, Gazebo, RViz
-- Config pipeline: `config/hardware/active.yaml` → generated ros2_control / controllers / gazebo
+- Robot definition (`config/robot_definition.yaml`, no physical limits) → active preset (`~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml`) → ros2_control / controllers / joint limits generated in `~/.cache/lucy`
 
 ## Documentation
 

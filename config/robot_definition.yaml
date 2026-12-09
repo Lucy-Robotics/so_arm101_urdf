@@ -1,3 +1,8 @@
+# SO-ARM101 robot definition: wiring, servo types and mounting.
+# Physical limits (offset, limit_min, limit_max, default) are not here: calibration
+# writes them to ~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml.
+# Everything derived from that file is generated in ~/.cache/lucy.
+
 version: 1
 robot_name: so_arm101
 generated_files:
@@ -42,12 +47,8 @@ actuators:
     physical_pin: 1
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 1.08759
-    limit_max: 4.95322
-    default: 3.14159
     enabled: true
   - id: pitch
     urdf_joint: Pitch
@@ -55,12 +56,8 @@ actuators:
     physical_pin: 2
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 1.28548
-    limit_max: 4.92408
-    default: 3.14159
     enabled: true
 
   - id: elbow
@@ -69,12 +66,8 @@ actuators:
     physical_pin: 3
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 1.29621
-    limit_max: 4.73233
-    default: 3.14159
     enabled: true
   - id: wrist_pitch
     urdf_joint: Wrist_Pitch
@@ -82,12 +75,8 @@ actuators:
     physical_pin: 4
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 1.22412
-    limit_max: 4.88266
-    default: 3.14159
     enabled: true
   - id: wrist_roll
     urdf_joint: Wrist_Roll
@@ -95,12 +84,8 @@ actuators:
     physical_pin: 5
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 0
-    limit_max: 6.28165
-    default: 3.14159
     enabled: true
   - id: jaw
     urdf_joint: Jaw
@@ -108,12 +93,8 @@ actuators:
     physical_pin: 6
     servo_type: '300'
     motor: sts3215/12v_345
-    offset: 3.14159
     direction: 1
     scale: 1
-    limit_min: 3.11858
-    limit_max: 5.40728
-    default: 3.14159
     enabled: true
 
 sensors:
@@ -122,24 +103,24 @@ sensors:
     associated_actuator: rotation
     board: linux_so_arm
     physical_pin: 1
-    min_value: 1.08759
-    max_value: 4.95322
+    min_value: null
+    max_value: null
     enabled: false
   - id: pitch_encoder
     type: encoder
     associated_actuator: pitch
     board: linux_so_arm
     physical_pin: 2
-    min_value: 1.28548
-    max_value: 4.92408
+    min_value: null
+    max_value: null
     enabled: false
   - id: elbow_encoder
     type: encoder
     associated_actuator: elbow
     board: linux_so_arm
     physical_pin: 3
-    min_value: 1.29621
-    max_value: 4.73233
+    min_value: null
+    max_value: null
     enabled: false
 
   - id: wrist_pitch_encoder
@@ -147,22 +128,22 @@ sensors:
     associated_actuator: wrist_pitch
     board: linux_so_arm
     physical_pin: 4
-    min_value: 1.22412
-    max_value: 4.88266
+    min_value: null
+    max_value: null
     enabled: false
   - id: wrist_roll_encoder
     type: encoder
     associated_actuator: wrist_roll
     board: linux_so_arm
     physical_pin: 5
-    min_value: 0
-    max_value: 6.28165
+    min_value: null
+    max_value: null
     enabled: false
   - id: jaw_encoder
     type: encoder
     associated_actuator: jaw
     board: linux_so_arm
     physical_pin: 6
-    min_value: 3.11858
-    max_value: 5.40728
+    min_value: null
+    max_value: null
     enabled: false

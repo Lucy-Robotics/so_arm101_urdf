@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Where a preset's files live, and the small metadata file that points at one."""
+"""Where a preset's files live, and the meta block of ``active.yaml`` that names one."""
 
 from __future__ import annotations
 
@@ -21,29 +21,36 @@ from datetime import datetime
 from datetime import timezone
 from pathlib import Path
 
-import yaml
+from lucy_config_generator.data_dir import definition_file
+from lucy_config_generator.root_blocks import read_root_block
+from lucy_config_generator.seeding import META_KEY
+from lucy_config_generator.seeding import seeded_text
+from lucy_config_generator.seeding import with_meta
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
-def template_config(package_root: Path, stock_preset_name: str) -> Path:
-    """Stock template to read (never written by the default apply path)."""
-    stock = package_root / "config/hardware/configs" / f"{stock_preset_name}.yaml"
-    if stock.is_file():
-        return stock
-    return package_root / "config/hardware/active.yaml"
+def template_config(package_root: Path) -> Path:
+    """Return the robot definition every new preset starts from (never written)."""
+    return definition_file(package_root)
 
 
-def preset_path(package_root: Path, preset_name: str) -> Path:
-    return package_root / "config/hardware/configs" / f"{preset_name}.yaml"
+def template_text(package_root: Path, robot_package: str) -> str:
+    """Return the definition as the pipeline seeds it: stamped, without physical limits."""
+    text = template_config(package_root).read_text(encoding='utf-8')
+    return seeded_text(robot_package, text)
 
 
-def write_active_meta(package_root: Path, preset_name: str) -> None:
-    meta = package_root / 'config/hardware/active_meta.yaml'
-    payload = {}
-    if meta.is_file():
-        payload = yaml.safe_load(meta.read_text(encoding='utf-8')) or {}
-    payload.update({'name': preset_name, 'activated_at': now()})
-    meta.write_text(yaml.safe_dump(payload, sort_keys=False), encoding='utf-8')
+def preset_path(hardware_dir: Path, preset_name: str) -> Path:
+    return hardware_dir / "configs" / f"{preset_name}.yaml"
+
+
+def active_text(hardware_dir: Path, preset_text: str, preset_name: str) -> str:
+    """Return ``active.yaml`` for this preset, keeping what its meta says about the flash."""
+    active = hardware_dir / 'active.yaml'
+    text = active.read_text(encoding='utf-8') if active.is_file() else ''
+    meta = read_root_block(text, META_KEY)
+    meta.update({'name': preset_name, 'activated_at': now()})
+    return with_meta(preset_text, meta)
