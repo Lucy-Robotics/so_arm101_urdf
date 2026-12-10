@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<!-- Gazebo (gz-sim) physics + surface tuning for SO-ARM101, included only when
-     use_gazebo_sim:=true. The gz_ros2_control plugin lives in the generated
+<!-- Gazebo (gz-sim) physics + surface tuning for SO-ARM101, included by
+     robot.gazebo.urdf.xacro. The gz_ros2_control plugin lives in the generated
      gazebo.xacro, in ~/.cache/lucy (ros2_control_dir). -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <!-- Pin the base to the world so the arm does not fall under gravity. -->

@@ -35,12 +35,14 @@ System schematic (do not duplicate here): [`lucy_ws/docs/architecture/overview.m
 | Robot definition (board, actuators, encoder placeholders) | `config/robot_definition.yaml`; active: `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Controller parameters | generated in `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
 | RViz layout | `config/so_arm101_rviz.rviz` |
-| Launches | `launch/` |
+| Launches | `lucy_robot_bringup` (generic), driven by `config/robot.yaml` |
 
 **Robot selection:** `robot_package:=so_arm101_urdf` or `LUCY_ROBOT_PACKAGE=so_arm101_urdf`.
 
-Bringup and `lucy_config_pipeline` both read `config/control.launch.yaml` for the
-entry xacro and base path (do not hardcode `inmoov.urdf.xacro`).
+`config/robot.yaml` is the package manifest: hardware entry (`urdf`), Gazebo entry
+(`gazebo_urdf`), `base_path`, bridge, RViz config and Gazebo spawn settings. Bringup,
+`lucy_robot_bringup` and `lucy_config_pipeline` all read it. This package has no Python
+launch code.
 
 **Control-panel 3D viewer:** meshes are served by `/mesh/get`. STL payloads use
 `encoding=zlib_base64` (zlib then base64). Rebuild `lucy_msgs` +
@@ -56,16 +58,17 @@ so_arm101_urdf/
 ├── docs/
 │   ├── DEVELOPER.md              # this file (technical)
 │   └── HARDWARE_SETUP.md         # plug / calibrate / run checklist
-├── launch/                 # control, gazebo, joint_preview, rviz, rviz_standalone
 ├── config/
-│   ├── control.launch.yaml
+│   ├── robot.yaml                # manifest read by lucy_robot_bringup
 │   ├── robot_definition.yaml     # seeds active.yaml in ~/.local/share/lucy
 │   ├── so_arm101_rviz.rviz
 │   └── hardware/
 │       ├── calibration_profile.yaml
 │       └── urdf_limits_stock.yaml  # default URDF limits (joint_limits_file overrides)
 ├── description/
-│   ├── urdf/robot.urdf.xacro
+│   ├── urdf/robot.urdf.xacro          # hardware entry
+│   ├── urdf/robot.gazebo.urdf.xacro   # Gazebo entry
+│   ├── urdf/robot_common.xacro        # shared by both entries
 │   ├── robot_description/
 │   │   ├── urdf/properties.xacro
 │   │   ├── urdf/robot_description.urdf.xacro
@@ -115,6 +118,8 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 
 ## 5. Launch files
 
+All launches live in `lucy_robot_bringup` and take `robot_package:=so_arm101_urdf`.
+
 | Launch | Purpose |
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
@@ -123,25 +128,26 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
 ```bash
-ros2 launch so_arm101_urdf joint_preview.launch.py
-ros2 launch so_arm101_urdf control.launch.py use_mock_hardware:=true
+ros2 launch lucy_robot_bringup joint_preview.launch.py robot_package:=so_arm101_urdf
+ros2 launch lucy_robot_bringup control.launch.py robot_package:=so_arm101_urdf use_mock_hardware:=true
 # Feetech USB path: `mode:=real bridge:=linux` starts lucy-embedded-firmware-linux:
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real-linux
 ```
 
 ---
 
-## 6. Xacro entry
+## 6. Xacro entries
 
-`description/urdf/robot.urdf.xacro`:
+Both entries include `description/urdf/robot_common.xacro` (properties + body):
 
-- Includes properties + body
+- `robot.urdf.xacro` (hardware): with `ros2_control_dir:=<cache>`, includes
+  `$(arg ros2_control_dir)/$(arg ros2_control_file)` (LucySystemHardware, real or mock)
+- `robot.gazebo.urdf.xacro` (Gazebo): includes the physics, and with `ros2_control_dir:=<cache>`
+  the generated `$(arg ros2_control_dir)/gazebo.xacro` (gz_ros2_control)
 - `ros2_control_dir:=` empty (default): bare description, no `<ros2_control>` (joint preview, tests)
-- `ros2_control_dir:=<cache>` and not `use_gazebo_sim`: includes `$(arg ros2_control_dir)/$(arg ros2_control_file)`
-- `ros2_control_dir:=<cache>` and `use_gazebo_sim`: includes the physics + `$(arg ros2_control_dir)/gazebo.xacro`
 - Joint limits: `joint_limits_file:=` (default: the package's stock limits)
 
-The launch files fill these in from `ensure_generated()`. Standalone expand:
+`lucy_robot_bringup` fills these in from `ensure_generated()`. Standalone expand:
 
 ```bash
 # Bare description
