@@ -53,33 +53,35 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
-    from lucy_config_generator import calibration as _calibration
-except ImportError:  # Unsourced workspace: the package is a sibling under src/.
-    sys.path.insert(
-        0, str(Path(__file__).resolve().parents[2] / 'lucy_ros_packages/lucy_config_generator')
-    )
-    from lucy_config_generator import calibration as _calibration
+    from lucy_calibration import rules as _rules
+except ImportError:  # Unsourced workspace: the packages are siblings under src/.
+    for _package in ('lucy_calibration', 'lucy_config_generator'):
+        sys.path.insert(
+            0, str(Path(__file__).resolve().parents[2] / 'lucy_ros_packages' / _package)
+        )
+    from lucy_calibration import rules as _rules
+from lucy_calibration import seeding as _seeding  # noqa: E402
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402
-from lucy_config_generator import seeding as _seeding  # noqa: E402
+from lucy_config_generator import limits as _limits  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402
 from apply_lerobot_calibration_io import now as _now  # noqa: E402
 
-CalibrationError = _calibration.CalibrationError
-apply_to_file = _calibration.apply_to_file
-apply_updates = _calibration.apply_updates
-apply_urdf_limits = _calibration.apply_urdf_limits
-homing_offsets_by_actuator = _calibration.homing_offsets_by_actuator
-load_calibration = _calibration.load_calibration
-plan = _calibration.plan
-sensor_updates = _calibration.sensor_updates
-servo_window_to_joint_limits = _calibration.servo_window_to_joint_limits
-set_calibration_block = _calibration.set_calibration_block
-ticks_to_radians = _calibration.ticks_to_radians
+CalibrationError = _rules.CalibrationError
+apply_to_file = _rules.apply_to_file
+apply_updates = _rules.apply_updates
+apply_urdf_limits = _rules.apply_urdf_limits
+homing_offsets_by_actuator = _rules.homing_offsets_by_actuator
+load_calibration = _rules.load_calibration
+plan = _rules.plan
+sensor_updates = _rules.sensor_updates
+servo_window_to_joint_limits = _limits.servo_window_to_joint_limits
+set_calibration_block = _rules.set_calibration_block
+ticks_to_radians = _rules.ticks_to_radians
 
-CENTRE_TICKS = _calibration.CENTRE_TICKS
-TICKS_PER_TURN = _calibration.TICKS_PER_TURN
+CENTRE_TICKS = _rules.CENTRE_TICKS
+TICKS_PER_TURN = _rules.TICKS_PER_TURN
 
 DEFAULT_PRESET_NAME = 'my_custom_so101_config'
 PACKAGE_NAME = 'so_arm101_urdf'
