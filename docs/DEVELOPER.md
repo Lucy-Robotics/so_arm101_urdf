@@ -8,7 +8,18 @@ Bringup, hardware plugin, and cameras live in **`lucy_ros_packages`**.
 
 ## Architecture
 
-Hardware YAML schema lives in `config/hardware/` (radians).  
+The package ships the robot **definition** only (`config/robot_definition.yaml`, radians): boards,
+actuators, pins, servo types, with no physical limits. Each arm's state and derived files live outside it
+(see the [pipeline README](../../lucy_ros_packages/lucy_config_pipeline/README.md#where-the-config-lives)):
+
+| What | Where |
+|------|-------|
+| Active preset, the single source of truth (calibration, limits) | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
+| Named presets, backups | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/{configs,backups}/` |
+| ros2_control xacro, controllers, Gazebo plugin + bridge, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
+
+Every launch seeds `active.yaml` from the definition when it is missing (or when the definition
+changed), then regenerates `~/.cache/lucy` if `active.yaml` changed. `rm -r ~/.cache/lucy` is always safe.  
 Architecture index: [`lucy_ws/docs/architecture/README.md`](../../../docs/architecture/README.md) ·  
 System schematic (do not duplicate here): [`lucy_ws/docs/architecture/overview.md`](../../../docs/architecture/overview.md).
 
@@ -19,17 +30,17 @@ System schematic (do not duplicate here): [`lucy_ws/docs/architecture/overview.m
 | Concern | Lives in |
 |---------|----------|
 | Robot description (xacro, meshes, joint limits, collisions) | `description/` |
-| ros2_control hardware interfaces (real / mock) | `description/ros2_control/` |
-| Gazebo physics + generated plugin | `description/gazebo/` |
-| Hardware mapping (board, actuators, encoder placeholders) | `config/hardware/active.yaml` |
-| Controller parameters | `config/controllers.yaml` (generated) |
+| ros2_control hardware interfaces (real / mock) | generated in `~/.cache/lucy` |
+| Gazebo physics | `description/gazebo/` (the plugin + bridge are generated in `~/.cache/lucy`) |
+| Robot definition (board, actuators, encoder placeholders) | `config/robot_definition.yaml`; active: `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
+| Controller parameters | generated in `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
 | RViz layout | `config/so_arm101_rviz.rviz` |
 | Launches | `launch/` |
 
 **Robot selection:** `robot_package:=so_arm101_urdf` or `LUCY_ROBOT_PACKAGE=so_arm101_urdf`.
 
 Bringup and `lucy_config_pipeline` both read `config/control.launch.yaml` for the
-entry xacro / base path / controllers file (do not hardcode `inmoov.urdf.xacro`).
+entry xacro and base path (do not hardcode `inmoov.urdf.xacro`).
 
 **Control-panel 3D viewer:** meshes are served by `/mesh/get`. STL payloads use
 `encoding=zlib_base64` (zlib then base64). Rebuild `lucy_msgs` +
@@ -48,23 +59,18 @@ so_arm101_urdf/
 ├── launch/                 # control, gazebo, joint_preview, rviz, rviz_standalone
 ├── config/
 │   ├── control.launch.yaml
-│   ├── controllers.yaml    # generated
+│   ├── robot_definition.yaml     # seeds active.yaml in ~/.local/share/lucy
 │   ├── so_arm101_rviz.rviz
 │   └── hardware/
-│       ├── active.yaml
-│       ├── active_meta.yaml
-│       └── configs/default.yaml   # stock template (not arm-specific)
+│       ├── calibration_profile.yaml
+│       └── urdf_limits_stock.yaml  # default URDF limits (joint_limits_file overrides)
 ├── description/
 │   ├── urdf/robot.urdf.xacro
 │   ├── robot_description/
 │   │   ├── urdf/properties.xacro
 │   │   ├── urdf/robot_description.urdf.xacro
 │   │   └── meshes/stl/     # 13 STL meshes
-│   ├── ros2_control/so_arm101_ros2_control.xacro   # generated
-│   └── gazebo/
-│       ├── so_arm101_gazebo_physics.xacro
-│       ├── gazebo.xacro                            # generated
-│       └── gazebo_bridge.yaml                      # generated
+│   └── gazebo/so_arm101_gazebo_physics.xacro
 ├── worlds/default.sdf
 ├── scripts/apply_lerobot_calibration.py
 └── test/                   # test_xacro_smoke.py, test_apply_lerobot_calibration.py
@@ -83,8 +89,11 @@ so_arm101_urdf/
 | `Wrist_Roll` | ±2.79 | STS3215 |
 | `Jaw` | −0.17 … 1.75 | STS3215 |
 
-After `apply_lerobot_calibration.py`, URDF `lower`/`upper` are overwritten from
-that arm's measured travel (joint space). Table values above are stock defaults.
+The xacro reads `lower`/`upper` from `config/hardware/urdf_limits_stock.yaml`, or from the
+file given as `joint_limits_file:=`. A calibrated preset (wizard or
+`apply_lerobot_calibration.py`) writes that arm's measured travel (joint space) to
+`~/.cache/lucy/.../generated/joint_limits.yaml`, which the stack passes in. Table values above are
+stock defaults.
 
 Kinematics come from the calibrated `so101_new_calib.urdf` (SO-ARM100 / onshape-to-robot lineage).
 
@@ -109,7 +118,7 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 | Launch | Purpose |
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
-| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; real or mock) |
+| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; real or mock). Real mode on an uncalibrated arm starts RSP + bridge only, so the wizard can run |
 | `gazebo.launch.py` | gz-sim + spawn + controllers |
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
@@ -127,16 +136,21 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real-linux
 `description/urdf/robot.urdf.xacro`:
 
 - Includes properties + body
-- Unless `use_gazebo_sim`: includes generated `so_arm101_ros2_control.xacro`
-- If `use_gazebo_sim`: includes physics + generated `gazebo.xacro`
+- `ros2_control_dir:=` empty (default): bare description, no `<ros2_control>` (joint preview, tests)
+- `ros2_control_dir:=<cache>` and not `use_gazebo_sim`: includes `$(arg ros2_control_dir)/$(arg ros2_control_file)`
+- `ros2_control_dir:=<cache>` and `use_gazebo_sim`: includes the physics + `$(arg ros2_control_dir)/gazebo.xacro`
+- Joint limits: `joint_limits_file:=` (default: the package's stock limits)
 
-Standalone expand:
+The launch files fill these in from `ensure_generated()`. Standalone expand:
 
 ```bash
-ros2 run xacro xacro description/urdf/robot.urdf.xacro \
-  base_path:=$(pwd)/description \
-  controller_config:=$(pwd)/config/controllers.yaml \
-  use_mock_hardware:=true
+# Bare description
+ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description
+# With the generated ros2_control block (run a launch once to fill the cache)
+GEN=~/.cache/lucy/robots/so_arm101_urdf/generated
+ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description \
+  ros2_control_dir:=$GEN ros2_control_file:=so_arm101_ros2_control.xacro \
+  joint_limits_file:=$GEN/joint_limits.yaml use_mock_hardware:=true
 ```
 
 ---
@@ -161,8 +175,8 @@ own min and max open.
 
 **A preset belongs to one arm's EEPROM.** Its `calibration:` block records the offsets and
 the USB adapter. Boot compares them with the servos, so a recalibration elsewhere is caught.
-Activating a preset with the block writes its limits to the URDF; activating one without it
-restores `urdf_limits_stock.yaml`.
+The cache's `joint_limits.yaml` follows the active preset: its block's limits when present,
+`urdf_limits_stock.yaml` otherwise.
 
 `boards.*.serial_id` stays empty: it is the Pico flash id, and setting it triggers an MCU
 build and flash. The adapter's serial lives in `calibration.adapter_serial`.
@@ -174,9 +188,12 @@ src/so_arm101_urdf/scripts/apply_lerobot_calibration.py \
   ~/.cache/huggingface/lerobot/calibration/robots/so_follower/<arm>.json
 ```
 
-Writes a new preset and activates it, plus URDF joint limits (unless `--no-urdf`).
-`--dry-run` reports without writing; `--config` patches another YAML in place. The logic is
-in `lucy_config_generator.calibration`, shared with the wizard.
+Writes a new preset (from `config/robot_definition.yaml`) to
+`~/.local/share/lucy/robots/so_arm101_urdf/hardware/configs/` and copies it to `active.yaml`. The next
+launch regenerates `~/.cache/lucy` from it. The package is not touched.
+`--dry-run` reports without writing; `--config` patches another YAML in place; `--urdf`
+patches a xacro with literal `<limit>` tags instead. The logic is in
+`lucy_config_generator.calibration`, shared with the wizard.
 
 Records match actuators by servo bus id (`physical_pin`), not by LeRobot joint name. An
 unmatched record aborts before writes.
@@ -188,32 +205,23 @@ Regenerate afterwards (§9).
 
 ## 9. Regenerating configs
 
-From `lucy_ws` (pixi env; `generate_config` from `lucy_config_generator` source
-or a built install):
+Nothing to do by hand: every launch (and the control-panel **VALIDATE → ACTIVATE → RELOAD**
+pipeline) brings `~/.cache/lucy/robots/so_arm101_urdf/generated/` up to date with `active.yaml`.
+Nothing generated is committed in this package.
+
+To render a preset somewhere else for inspection (pixi env, from `lucy_ws`):
 
 ```bash
-cd ~/Projects/lucy/lucy_ws
-OUT=/tmp/so_arm101_gen
-rm -rf "$OUT" && mkdir -p "$OUT"
 pixi run bash -lc '
   export PYTHONPATH=src/lucy_ros_packages/lucy_config_generator:${PYTHONPATH:-}
   python -m lucy_config_generator.process \
-    --input src/so_arm101_urdf/config/hardware/active.yaml \
+    --input ~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml \
     --urdf src/so_arm101_urdf/description/urdf/robot.urdf.xacro \
     --base-path src/so_arm101_urdf/description \
-    --controller-config src/so_arm101_urdf/config/controllers.yaml \
     --output-dir /tmp/so_arm101_gen \
     --targets all
 '
-cp "$OUT"/so_arm101_ros2_control.xacro \
-  src/so_arm101_urdf/description/ros2_control/
-cp "$OUT"/controllers.yaml src/so_arm101_urdf/config/
-cp "$OUT"/gazebo.xacro "$OUT"/gazebo_bridge.yaml \
-  src/so_arm101_urdf/description/gazebo/
 ```
-
-Or use the control-panel **VALIDATE → ACTIVATE → RELOAD** pipeline with
-`robot_package:=so_arm101_urdf`.
 
 ---
 
