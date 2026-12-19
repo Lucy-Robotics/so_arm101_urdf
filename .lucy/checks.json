@@ -1,0 +1,10 @@
+{
+  "checks": [
+    {
+      "name": "pytest",
+      "run": ["env", "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1", "python3", "-m", "pytest", "test", "-p", "pytest_cov", "--cov=launch", "--cov=test", "--cov=scripts", "--cov-branch", "--cov-report=lcov:coverage.lcov"],
+      "platforms": ["linux"],
+      "lcov": "coverage.lcov"
+    }
+  ]
+}
