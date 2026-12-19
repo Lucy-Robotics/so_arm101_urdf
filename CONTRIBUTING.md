@@ -1,3 +1,7 @@
+Any contribution that you make to this repository will
+be under the GNU General Public License, as dictated by that
+[license](https://opensource.org/licenses/GPL-3.0).
+
 # Contributing to so_arm101_urdf
 
 The [Lucy Robotics contributing guide](https://github.com/Lucy-Robotics/.github/blob/master/CONTRIBUTING.md) covers work packages (OpenProject), branches, commits, pull requests and reviews. This page adds what is specific to this package.
